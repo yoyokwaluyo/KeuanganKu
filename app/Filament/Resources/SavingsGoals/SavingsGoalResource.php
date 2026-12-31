@@ -33,6 +33,12 @@ class SavingsGoalResource extends Resource
 
     protected static ?int $navigationSort = 3;
 
+    //hide menu
+    public static function shouldRegisterNavigation(): bool
+    {
+        return true;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return SavingsGoalForm::configure($schema);

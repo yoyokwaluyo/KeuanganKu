@@ -22,6 +22,8 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
+use Filament\Actions\DeleteAction;
+use Illuminate\Support\Facades\DB;
 
 class SavingsGoalsTable
 {
@@ -397,6 +399,42 @@ class SavingsGoalsTable
                     EditAction::make()
                         ->label('Edit Target')
                         ->modalWidth('lg'),
+
+                    DeleteAction::make()
+                        ->label('Hapus Target')
+                        ->icon('heroicon-o-trash')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Hapus Target Tabungan')
+                        ->modalDescription(
+                            'Apakah Anda yakin ingin menghapus target tabungan ini? Seluruh riwayat setoran dan penarikan yang terkait juga akan dihapus. Tindakan ini tidak dapat dibatalkan.'
+                        )
+                        ->modalSubmitActionLabel('Ya, Hapus Target')
+                        ->successNotificationTitle('Target tabungan berhasil dihapus')
+                        ->using(function (SavingsGoal $record): void {
+                            $tenant = Filament::getTenant();
+
+                            abort_unless($tenant instanceof Household, 403);
+
+                            DB::transaction(function () use ($tenant, $record) {
+                                $goal = SavingsGoal::query()
+                                    ->where('household_id', $tenant->getKey())
+                                    ->lockForUpdate()
+                                    ->findOrFail($record->getKey());
+
+                                // Hapus seluruh riwayat kontribusi.
+                                $goal->contributions()->delete();
+
+                                // Hapus target tabungan.
+                                $goal->delete();
+                            });
+
+                            Notification::make()
+                                ->success()
+                                ->title('Target Tabungan Berhasil Dihapus')
+                                ->body('Target dan seluruh riwayat kontribusinya berhasil dihapus.')
+                                ->send();
+                        }),
                 ])
             ])
             ->defaultSort('created_at', 'desc');

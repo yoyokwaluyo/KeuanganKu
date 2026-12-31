@@ -39,8 +39,11 @@ class BudgetForm
                 ->displayFormat('F Y')
                 ->format('Y-m-d')
                 ->default(now()->startOfMonth())
+                ->minDate(now()->startOfMonth())
                 ->required()
-                ->helperText('Pilih tanggal pada bulan yang ingin dianggarkan.'),
+                ->helperText(
+                    'Anggaran hanya dapat dibuat untuk bulan berjalan atau bulan berikutnya.'
+                ),
 
             AmountInput::make('amount', 'Nominal Anggaran'),
         ];

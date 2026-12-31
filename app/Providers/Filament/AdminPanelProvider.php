@@ -54,8 +54,8 @@ class AdminPanelProvider extends PanelProvider
                 CashflowChart::class,
                 AccountOverview::class,
                 BudgetOverview::class,
-                SavingsGoalsOverview::class,
                 RecentTransactions::class,
+                SavingsGoalsOverview::class,
             ])
             ->middleware([
                 DisableBladeIconComponents::class,

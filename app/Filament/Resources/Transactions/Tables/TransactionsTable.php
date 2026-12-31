@@ -2,19 +2,20 @@
 
 namespace App\Filament\Resources\Transactions\Tables;
 
+use App\Enums\MonthlyClosingStatus;
+use App\Filament\Resources\Transactions\Schemas\TransactionForm;
+use App\Models\Household;
+use App\Models\MonthlyClosing;
+use App\Models\Transaction;
+use App\Services\TransactionService;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use App\Models\Transaction;
-use App\Models\Household;
-use App\Services\TransactionService;
-use Filament\Actions\EditAction;
-use Filament\Facades\Filament;
-use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
-use Filament\Notifications\Notification;
-use App\Models\MonthlyClosing;
-use App\Enums\MonthlyClosingStatus;
 
 class TransactionsTable
 {
@@ -50,7 +51,7 @@ class TransactionsTable
                         'transfer' => 'info',
                         default => 'gray',
                     }),
-                
+
                 TextColumn::make('account.name')
                     ->label('Rekening Sumber')
                     ->searchable(),
@@ -68,7 +69,9 @@ class TransactionsTable
                     ->formatStateUsing(
                         fn ($state) => 'Rp ' . number_format(
                             (float) $state,
-                            2, ',', '.'
+                            2,
+                            ',',
+                            '.'
                         )
                     )
                     ->sortable(),
@@ -112,15 +115,28 @@ class TransactionsTable
                 TextColumn::make('period_status')
                     ->label('Status Periode')
                     ->state(function (Transaction $record): string {
-                        $period = $record->transaction_date->copy()->startOfMonth();
+                        $period = $record->transaction_date
+                            ->copy()
+                            ->startOfMonth();
 
                         $isLocked = MonthlyClosing::query()
-                            ->where('household_id', $record->household_id)
-                            ->whereDate('period', $period->toDateString())
-                            ->where('status', MonthlyClosingStatus::LOCKED->value)
+                            ->where(
+                                'household_id',
+                                $record->household_id
+                            )
+                            ->whereDate(
+                                'period',
+                                $period->toDateString()
+                            )
+                            ->where(
+                                'status',
+                                MonthlyClosingStatus::LOCKED->value
+                            )
                             ->exists();
 
-                        return $isLocked ? 'Periode Ditutup' : 'Periode Terbuka';
+                        return $isLocked
+                            ? 'Periode Ditutup'
+                            : 'Periode Terbuka';
                     })
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
@@ -146,13 +162,11 @@ class TransactionsTable
                 SelectFilter::make('status')
                     ->label('Status')
                     ->options([
-                        'posted' => 'Posted',
-                        'void' => 'Void',
+                        'posted' => 'Aktif',
+                        'void' => 'Dibatalkan',
                     ]),
             ])
-            
             ->recordActions([
-
                 ActionGroup::make([
                     EditAction::make()
                         ->label('Edit')
@@ -160,52 +174,58 @@ class TransactionsTable
                         ->visible(fn (Transaction $record): bool =>
                             $record->status->value === 'posted'
                         )
-                        ->schema(
-                            \App\Filament\Resources\Transactions\Schemas\TransactionForm::components()
-                        )
+                        ->schema(TransactionForm::components())
                         ->using(function (
                             Transaction $record,
                             array $data
                         ): Transaction {
                             $tenant = Filament::getTenant();
 
-                            abort_unless($tenant instanceof Household, 403);
+                            abort_unless(
+                                $tenant instanceof Household,
+                                403
+                            );
 
                             return app(TransactionService::class)
                                 ->update($tenant, $record, $data);
                         }),
 
-                    Action::make('void')
-                        ->label('Batalkan')
-                        ->icon('heroicon-o-x-circle')
+                    DeleteAction::make()
+                        ->label('Hapus')
+                        ->icon('heroicon-o-trash')
                         ->color('danger')
                         ->requiresConfirmation()
-                        ->modalHeading('Batalkan Transaksi')
+                        ->modalHeading('Hapus Transaksi')
                         ->modalDescription(
-                            'Transaksi yang dibatalkan tetap tersimpan dalam riwayat, tetapi tidak lagi dihitung dalam saldo rekening.'
+                            'Transaksi akan dihapus secara permanen dan tidak dapat dikembalikan. Saldo rekening akan menyesuaikan secara otomatis.'
                         )
-                        ->modalSubmitActionLabel('Ya, Batalkan')
+                        ->modalSubmitActionLabel('Ya, Hapus')
                         ->visible(fn (Transaction $record): bool =>
                             $record->status->value === 'posted'
                         )
-                        ->action(function (Transaction $record): void {
+                        ->using(function (Transaction $record): void {
                             $tenant = Filament::getTenant();
 
-                            abort_unless($tenant instanceof Household, 403);
+                            abort_unless(
+                                $tenant instanceof Household,
+                                403
+                            );
 
-                            app(TransactionService::class)->void(
+                            app(TransactionService::class)->delete(
                                 $tenant,
                                 $record
                             );
-
+                        })
+                        ->after(function (): void {
                             Notification::make()
                                 ->success()
-                                ->title('Transaksi Berhasil Dibatalkan')
-                                ->body('Status transaksi sekarang Dibatalkan.')
+                                ->title('Transaksi Berhasil Dihapus')
+                                ->body('Transaksi telah dihapus dan saldo rekening diperbarui.')
+                                ->duration(5000)
                                 ->send();
                         }),
-                ]),
 
+                ]),
             ])
             ->defaultSort('transaction_date', 'desc');
     }

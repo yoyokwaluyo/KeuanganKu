@@ -7,102 +7,103 @@ use App\Enums\TransactionType;
 use App\Models\Budget;
 use App\Models\Household;
 use App\Models\Transaction;
+use Carbon\Carbon;
 use Filament\Facades\Filament;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Table;
-use Filament\Widgets\TableWidget;
-use Illuminate\Database\Eloquent\Builder;
+use Filament\Widgets\Widget;
 
-class BudgetOverview extends TableWidget
+class BudgetOverview extends Widget
 {
     protected static ?int $sort = 4;
 
-    protected static ?string $heading = 'Realisasi Budget Bulan Ini';
-
     protected int|string|array $columnSpan = 1;
 
-    public function table(Table $table): Table
+    protected string $view = 'filament.widgets.budget-overview';
+
+    // Default bulan berjalan dalam format Y-m
+    public ?string $selectedMonth = null;
+
+    public function mount(): void
     {
-        $tenant = Filament::getTenant();
-
-        $period = now(config('app.timezone'))
-            ->startOfMonth()
-            ->toDateString();
-
-        return $table
-            ->query(
-                Budget::query()
-                    ->with('category')
-                    ->where('household_id', $tenant instanceof Household
-                        ? $tenant->getKey()
-                        : 0
-                    )
-                    ->whereDate('period', $period)
-                    ->orderBy('category_id')
-            )
-            ->columns([
-                TextColumn::make('category.name')
-                    ->label('Kategori')
-                    ->weight('medium'),
-
-                TextColumn::make('amount')
-                    ->label('Budget')
-                    ->formatStateUsing(fn ($state) => self::formatRupiah($state))
-                    ->alignEnd(),
-
-                TextColumn::make('realization')
-                    ->label('Realisasi')
-                    ->state(fn (Budget $record) => self::getRealization($record))
-                    ->formatStateUsing(fn ($state) => self::formatRupiah($state))
-                    ->alignEnd(),
-
-                TextColumn::make('remaining')
-                    ->label('Sisa Budget')
-                    ->state(function (Budget $record) {
-                        return (float) $record->amount
-                            - self::getRealization($record);
-                    })
-                    ->formatStateUsing(fn ($state) => self::formatRupiah($state))
-                    ->color(fn ($state) => $state >= 0 ? 'success' : 'danger')
-                    ->weight('bold')
-                    ->alignEnd(),
-
-                TextColumn::make('usage')
-                    ->label('Penggunaan')
-                    ->state(function (Budget $record) {
-                        $budget = (float) $record->amount;
-
-                        if ($budget <= 0) {
-                            return 0;
-                        }
-
-                        return (self::getRealization($record) / $budget) * 100;
-                    })
-                    ->formatStateUsing(fn ($state) => number_format((float) $state, 1, ',', '.') . '%')
-                    ->badge()
-                    ->color(fn ($state) => match (true) {
-                        $state >= 100 => 'danger',
-                        $state >= 80 => 'warning',
-                        default => 'success',
-                    })
-                    ->alignCenter(),
-            ])
-            ->paginated(false)
-            ->striped();
+        $this->selectedMonth = now(config('app.timezone'))->format('Y-m');
     }
 
-    private static function getRealization(Budget $record): float
+    protected function getViewData(): array
     {
-        return (float) Transaction::query()
-            ->where('household_id', $record->household_id)
-            ->where('category_id', $record->category_id)
+        $tenant = Filament::getTenant();
+        $timezone = config('app.timezone');
+        $now = now($timezone);
+
+        $currentMonth = $this->selectedMonth
+            ? Carbon::createFromFormat('Y-m', $this->selectedMonth, $timezone)->startOfMonth()
+            : $now->copy()->startOfMonth();
+
+        // Daftar pilihan bulan (6 bulan lalu s/d 3 bulan ke depan)
+        $monthOptions = [];
+        for ($i = -6; $i <= 3; $i++) {
+            $date = $now->copy()->startOfMonth()->addMonths($i);
+            $monthOptions[$date->format('Y-m')] = $date->translatedFormat('F Y');
+        }
+
+        if (! $tenant instanceof Household) {
+            return [
+                'items' => collect(),
+                'totalBudget' => 0,
+                'totalRealization' => 0,
+                'totalUsage' => 0,
+                'monthOptions' => $monthOptions,
+                'formatRupiah' => fn ($amount) => self::formatRupiah($amount),
+            ];
+        }
+
+        $startOfMonth = $currentMonth->copy()->startOfMonth();
+        $endOfMonth = $currentMonth->copy()->endOfMonth();
+
+        $budgets = Budget::query()
+            ->with('category')
+            ->where('household_id', $tenant->getKey())
+            ->whereDate('period', $startOfMonth->toDateString())
+            ->orderBy('category_id')
+            ->get();
+
+        // 1 query agregasi untuk semua kategori (mencegah N+1)
+        $realizations = Transaction::query()
+            ->selectRaw('category_id, SUM(amount) as total')
+            ->where('household_id', $tenant->getKey())
             ->where('type', TransactionType::EXPENSE->value)
             ->where('status', TransactionStatus::POSTED->value)
-            ->whereBetween('transaction_date', [
-                now(config('app.timezone'))->startOfMonth(),
-                now(config('app.timezone'))->endOfMonth(),
-            ])
-            ->sum('amount');
+            ->whereBetween('transaction_date', [$startOfMonth, $endOfMonth])
+            ->whereIn('category_id', $budgets->pluck('category_id')->filter()->unique())
+            ->groupBy('category_id')
+            ->pluck('total', 'category_id');
+
+        $items = $budgets->map(function (Budget $budget) use ($realizations) {
+            $budgetAmount = (float) $budget->amount;
+            $realization = (float) ($realizations[$budget->category_id] ?? 0);
+            $remaining = $budgetAmount - $realization;
+            $usage = $budgetAmount > 0 ? round(($realization / $budgetAmount) * 100, 1) : 0;
+
+            return (object) [
+                'categoryName' => $budget->category?->name ?? 'Tanpa Kategori',
+                'budget' => $budgetAmount,
+                'realization' => $realization,
+                'remaining' => $remaining,
+                'usage' => $usage,
+                'barWidth' => min(100, max(0, $usage)),
+            ];
+        });
+
+        $totalBudget = (float) $items->sum('budget');
+        $totalRealization = (float) $items->sum('realization');
+        $totalUsage = $totalBudget > 0 ? round(($totalRealization / $totalBudget) * 100, 1) : 0;
+
+        return [
+            'items' => $items,
+            'totalBudget' => $totalBudget,
+            'totalRealization' => $totalRealization,
+            'totalUsage' => $totalUsage,
+            'monthOptions' => $monthOptions,
+            'formatRupiah' => fn ($amount) => self::formatRupiah($amount),
+        ];
     }
 
     private static function formatRupiah(mixed $amount): string

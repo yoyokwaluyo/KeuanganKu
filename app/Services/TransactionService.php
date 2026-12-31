@@ -320,4 +320,42 @@ class TransactionService
         });
     }
 
+    public function delete(
+        Household $household,
+        Transaction $transaction
+    ): void {
+        DB::transaction(function () use ($household, $transaction) {
+
+            Household::query()
+                ->whereKey($household->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $record = Transaction::query()
+                ->whereKey($transaction->getKey())
+                ->where('household_id', $household->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $status = $record->status instanceof \BackedEnum
+                ? $record->status->value
+                : $record->status;
+
+            if ($status !== 'posted') {
+                throw ValidationException::withMessages([
+                    'status' => 'Hanya transaksi aktif yang dapat dihapus.',
+                ]);
+            }
+
+            // Periksa apakah periode transaksi masih terbuka.
+            $this->ensureMonthIsOpen(
+                $household,
+                $record->transaction_date->format('Y-m-d H:i:s')
+            );
+
+            // Hapus transaksi secara permanen.
+            $record->delete();
+        });
+    }
+
 }

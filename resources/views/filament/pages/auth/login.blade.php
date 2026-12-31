@@ -37,6 +37,13 @@
             background: #ffffff;
             box-shadow: 0 20px 45px -15px rgba(15, 23, 42, 0.14);
             box-sizing: border-box;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .dark .mc-login-wrapper {
+            border-color: rgba(255, 255, 255, 0.1);
+            background: #18181b;
+            box-shadow: 0 24px 50px -15px rgba(0, 0, 0, 0.55);
         }
 
         .mc-login-grid {
@@ -54,6 +61,10 @@
             padding: 36px 40px;
             color: #ffffff;
             background: linear-gradient(145deg, #f59e0b 0%, #d97706 48%, #b45309 100%);
+        }
+
+        .dark .mc-brand-panel {
+            background: linear-gradient(145deg, #d97706 0%, #b45309 50%, #78350f 100%);
         }
 
         .mc-circle-top {
@@ -89,6 +100,11 @@
             backdrop-filter: blur(6px);
         }
 
+        .dark .mc-feature-item {
+            background: rgba(0, 0, 0, 0.18);
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+
         .mc-feature-icon {
             display: flex;
             align-items: center;
@@ -108,6 +124,11 @@
             justify-content: center;
             padding: 28px 22px;
             background: #ffffff;
+            transition: background-color 0.2s ease;
+        }
+
+        .dark .mc-form-panel {
+            background: #18181b;
         }
 
         .mc-mobile-brand {
@@ -115,6 +136,61 @@
             align-items: center;
             gap: 10px;
             margin-bottom: 18px;
+        }
+
+        .mc-mobile-brand-name {
+            font-size: 16px;
+            font-weight: 700;
+            color: #b45309;
+            letter-spacing: -0.01em;
+        }
+
+        .dark .mc-mobile-brand-name {
+            color: #fbbf24;
+        }
+
+        .mc-form-title {
+            margin: 0;
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: #111827;
+        }
+
+        .dark .mc-form-title {
+            color: #f4f4f5;
+        }
+
+        .mc-form-subtitle {
+            margin: 8px 0 0 0;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #6b7280;
+        }
+
+        .dark .mc-form-subtitle {
+            color: #a1a1aa;
+        }
+
+        .mc-form-footer {
+            margin-top: 32px;
+            border-top: 1px solid #f3f4f6;
+            padding-top: 18px;
+            text-align: center;
+        }
+
+        .dark .mc-form-footer {
+            border-top-color: rgba(255, 255, 255, 0.08);
+        }
+
+        .mc-form-footer p {
+            margin: 0;
+            font-size: 12px;
+            color: #9ca3af;
+        }
+
+        .dark .mc-form-footer p {
+            color: #71717a;
         }
 
         /* Tablet kecil / HP landscape */
@@ -238,15 +314,15 @@
                         <div style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px; background: #d97706; color: #ffffff; font-weight: 800; font-size: 16px;">
                             K
                         </div>
-                        <span style="font-size: 16px; font-weight: 700; color: #b45309; letter-spacing: -0.01em;">
+                        <span class="mc-mobile-brand-name">
                             KeuanganKu
                         </span>
                     </div>
 
-                    <h2 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; color: #111827;">
+                    <h2 class="mc-form-title">
                         Selamat Datang
                     </h2>
-                    <p style="margin: 8px 0 0 0; font-size: 14px; line-height: 1.5; color: #6b7280;">
+                    <p class="mc-form-subtitle">
                         Silakan masuk menggunakan email dan password Anda.
                     </p>
                 </div>
@@ -266,8 +342,8 @@
                     </x-filament::button>
                 </form>
 
-                <div style="margin-top: 32px; border-top: 1px solid #f3f4f6; padding-top: 18px; text-align: center;">
-                    <p style="margin: 0; font-size: 12px; color: #9ca3af;">
+                <div class="mc-form-footer">
+                    <p>
                         Akses keuangan rumah tangga Anda, dalam satu aplikasi.
                     </p>
                 </div>

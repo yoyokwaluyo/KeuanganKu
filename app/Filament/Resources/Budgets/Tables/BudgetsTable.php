@@ -14,6 +14,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Filament\Actions\ActionGroup;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Actions\DeleteAction;
 
 class BudgetsTable
 {
@@ -162,6 +164,28 @@ class BudgetsTable
                     EditAction::make()
                         ->label('Edit')
                         ->modalWidth('lg')
+                        ->disabled(function (Budget $record): bool {
+                            $tenant = Filament::getTenant();
+
+                            if (! $tenant instanceof Household) {
+                                return true;
+                            }
+
+                            return app(BudgetService::class)
+                                ->isPeriodLocked($tenant, $record->period);
+                        })
+                        ->tooltip(function (Budget $record): ?string {
+                            $tenant = Filament::getTenant();
+
+                            if (! $tenant instanceof Household) {
+                                return null;
+                            }
+
+                            return app(BudgetService::class)
+                                ->isPeriodLocked($tenant, $record->period)
+                                    ? 'Anggaran tidak dapat diedit karena periode sudah ditutup.'
+                                    : 'Edit anggaran';
+                        })
                         ->schema(
                             \App\Filament\Resources\Budgets\Schemas\BudgetForm::components()
                         )
@@ -170,13 +194,53 @@ class BudgetsTable
                             array $data
                         ): Budget {
                             $tenant = Filament::getTenant();
-    
+
                             abort_unless($tenant instanceof Household, 403);
-    
+
                             return app(BudgetService::class)
                                 ->update($tenant, $record, $data);
                         }),
-                ])
+                    
+                    DeleteAction::make()
+                        ->label('Hapus')
+                        ->modalHeading('Hapus Anggaran')
+                        ->modalDescription(
+                            'Apakah Anda yakin ingin menghapus anggaran ini? Data yang sudah dihapus tidak dapat dikembalikan.'
+                        )
+                        ->modalSubmitActionLabel('Ya, Hapus')
+                        ->color('danger')
+                        ->successNotificationTitle('Anggaran berhasil dihapus')
+                        ->disabled(function (Budget $record): bool {
+                            $tenant = Filament::getTenant();
+
+                            if (! $tenant instanceof Household) {
+                                return true;
+                            }
+
+                            return app(BudgetService::class)
+                                ->isPeriodLocked($tenant, $record->period);
+                        })
+                        ->tooltip(function (Budget $record): ?string {
+                            $tenant = Filament::getTenant();
+
+                            if (! $tenant instanceof Household) {
+                                return null;
+                            }
+
+                            return app(BudgetService::class)
+                                ->isPeriodLocked($tenant, $record->period)
+                                    ? 'Anggaran tidak dapat dihapus karena periode sudah ditutup.'
+                                    : 'Hapus anggaran';
+                        })
+                        ->using(function (Budget $record): void {
+                            $tenant = Filament::getTenant();
+
+                            abort_unless($tenant instanceof Household, 403);
+
+                            app(BudgetService::class)
+                                ->delete($tenant, $record);
+                        }),
+                ]),
             ])
             ->defaultSort('period', 'desc');
     }

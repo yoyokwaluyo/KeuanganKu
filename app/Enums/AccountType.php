@@ -20,4 +20,15 @@ enum AccountType: string
             self::OTHER => 'Other',
         };
     }
+
+    public function color(): string
+    {
+        return match ($this) {
+            self::BANK => 'success',  // Hijau
+            self::CASH => 'info',    // Biru
+            self::E_WALLET => 'danger', // Kuning/Oranye (sesuaikan nama case Anda)
+            self::SAVINGS => 'primary', // Amber/Primary
+            self::OTHER => 'gray',      // Abu-abu
+        };
+    }
 }

@@ -5,11 +5,13 @@ namespace App\Filament\Resources\Accounts\Tables;
 use App\Enums\AccountType;
 use App\Filament\Resources\Accounts\Schemas\AccountForm;
 use Filament\Actions\EditAction;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\ActionGroup;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Filament\Notifications\Notification;
 
 class AccountsTable
 {
@@ -29,7 +31,12 @@ class AccountsTable
                             ? $state->label()
                             : $state
                     )
-                    ->badge(),
+                    ->badge()
+                    ->color(
+                        fn ($state) => $state instanceof AccountType
+                            ? $state->color()
+                            : 'gray'
+                    ),
 
                 TextColumn::make('account_number')
                     ->label('Nomor Rekening')
@@ -84,6 +91,23 @@ class AccountsTable
                     EditAction::make()
                         ->label('Edit')
                         ->schema(AccountForm::components()),
+                    
+                    DeleteAction::make()
+                        ->label('Hapus')
+                        ->icon('heroicon-o-trash')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Hapus Rekening')
+                        ->modalDescription(
+                            'Apakah Anda yakin ingin menghapus rekening ini? Tindakan ini tidak dapat dibatalkan.'
+                        )
+                        ->modalSubmitActionLabel('Ya, Hapus')
+                        ->successNotification(
+                            Notification::make()
+                                ->success()
+                                ->title('Rekening Berhasil Dihapus')
+                                ->body('Data rekening telah berhasil dihapus.')
+                        ),
                 ])
             ])
             ->defaultSort('name');

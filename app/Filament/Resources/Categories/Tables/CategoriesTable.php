@@ -5,11 +5,13 @@ namespace App\Filament\Resources\Categories\Tables;
 use App\Enums\CategoryType;
 use App\Filament\Resources\Categories\Schemas\CategoryForm;
 use Filament\Actions\EditAction;
+use Filament\Actions\DeleteAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Filament\Actions\ActionGroup;
+use Filament\Notifications\Notification;
 
 class CategoriesTable
 {
@@ -71,6 +73,23 @@ class CategoriesTable
                     EditAction::make()
                         ->label('Edit')
                         ->schema(CategoryForm::components()),
+
+                    DeleteAction::make()
+                        ->label('Hapus')
+                        ->icon('heroicon-o-trash')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Hapus Kategori')
+                        ->modalDescription(
+                            'Apakah Anda yakin ingin menghapus kategori ini? Tindakan ini tidak dapat dibatalkan.'
+                        )
+                        ->modalSubmitActionLabel('Ya, Hapus')
+                        ->successNotification(
+                            Notification::make()
+                                ->success()
+                                ->title('Kategori Berhasil Dihapus')
+                                ->body('Data kategori telah berhasil dihapus.')
+                        ),
                 ])
             ])
             ->defaultSort('name');
